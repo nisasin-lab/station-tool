@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Station 次曲予測</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f6f8;--card:#fff;--fg:#20232a;--muted:#687080;--line:#d9dde5;--accent:#526bd8;--soft:#edf0ff;--ok:#18794e;--warn:#a65b00}
+@media(prefers-color-scheme:dark){:root{--bg:#17191f;--card:#222630;--fg:#eef0f5;--muted:#aab1c0;--line:#3b414e;--soft:#303754;--accent:#9baaff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}.wrap{max-width:760px;margin:28px auto;padding:0 16px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin:14px 0;box-shadow:0 2px 8px #0000000a}h1{font-size:1.55rem;margin:0 0 4px}h2{font-size:1.08rem;margin:0 0 14px}.sub,.muted,small{color:var(--muted)}label{display:block;font-weight:650;margin:12px 0 5px}select,input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font:inherit}button{border:0;border-radius:10px;padding:11px 15px;background:var(--accent);color:white;font:inherit;font-weight:650;cursor:pointer}button.secondary{background:var(--soft);color:var(--fg);border:1px solid var(--line)}button:disabled{opacity:.45;cursor:not-allowed}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.big{font-size:1.8rem;font-weight:750;letter-spacing:.02em}.pill{display:inline-block;padding:3px 9px;border-radius:99px;background:var(--soft);font-size:.85rem}.result{background:var(--soft);border-radius:12px;padding:14px}.result strong{font-size:1.18rem}.status{font-size:.92rem;color:var(--muted)}.alarmOn{color:var(--ok);font-weight:700}.warn{color:var(--warn)}.footer{font-size:.85rem;color:var(--muted);margin:18px 2px}.check{display:flex;align-items:center;gap:8px;margin-top:12px}.check input{width:auto}.check label{margin:0;font-weight:500}.history{padding-left:20px;margin:8px 0}.history li{margin:4px 0}@media(max-width:560px){.grid{grid-template-columns:1fr}.card{padding:16px}.wrap{margin:18px auto}}
+</style></head>
+<body><main class="wrap">
+<header><h1>Station 次曲予測</h1><div class="sub">曲の切替を記録して、聴きたい曲の開始時刻を予測するツール</div></header>
+<section class="card"><div class="row"><div><div class="muted">現在時刻（PCの時計）</div><div class="big" id="clock">--:--:--</div></div><div><div class="muted">プレイリスト</div><div><span class="pill">52曲・約5時間4分</span></div></div></div></section>
+<section class="card"><h2>① 今流れている曲</h2>
+<label for="current">現在の曲</label><select id="current"></select>
+<div class="grid"><div><label for="elapsed">この曲の経過時間（分）</label><input id="elapsed" type="number" min="0" step="0.1" value="0"></div><div><label for="anchor">この曲を確認した時刻</label><input id="anchor" type="time" step="1"></div></div>
+<div class="row" style="margin-top:14px"><button id="setNow">今の曲として記録</button><button class="secondary" id="nextTrack">次の曲に切替を記録</button></div>
+<p class="status" id="anchorNote">曲の経過時間が分からない場合は0分のままでも使えるよ。予測は暫定値になるよ。</p>
+</section>
+<section class="card"><h2>② 聴きたい曲とアラーム</h2>
+<label for="target">アラームを設定したい曲</label><select id="target"></select>
+<div class="grid"><div><label for="lead">何分前に鳴らす？</label><input id="lead" type="number" min="0" max="1440" step="1" value="5"></div><div><label>予測される曲の開始時刻</label><div class="result"><strong id="targetTime">--:--</strong><div class="status" id="targetDate">現在曲を設定してね</div></div></div></div>
+<div class="result" style="margin-top:12px"><div class="muted">アラーム予定</div><strong id="alarmTime">--:--</strong><div class="status" id="alarmStatus">曲と時刻を設定すると表示されるよ</div></div>
+<div class="row" style="margin-top:14px"><button id="arm">この曲のアラームを有効にする</button><button class="secondary" id="disarm">解除</button></div>
+<p class="status" id="alarmNote">アラームはこのページを開いている間に動作するよ。ブラウザのタブを閉じたりPCがスリープすると鳴らない場合があるよ。</p>
+</section>
+<section class="card"><h2>③ 記録</h2><div class="status">切替時に「次の曲に切替を記録」を押すと、その時刻を新しい基準にするよ。予測のズレを確認しながら使ってね。</div><ol class="history" id="history"><li class="muted">まだ記録はありません</li></ol><button class="secondary" id="clearHistory">記録を消去</button></section>
+<p class="footer">入力内容と記録は、このブラウザ内に保存されます。別の人にHTMLを渡しても、記録は共有されません。時刻予測は曲の長さと入力された経過時間に基づく目安です。</p>
+</main>
+<script>
+const songs=[
+['クラウン新車で買ってあげる','5:54'],['黎明期','4:18'],['空に歌えば','4:12'],['痛覚','4:31'],['季節は次々死んでいく','6:03'],['スピードと摩擦','4:07'],['月曜日','6:55'],['未来になれなかったあの夜に','7:30'],['自虐家のアリー','5:36'],['命にふさわしい','6:50'],['スターライト','4:53'],['もう一度','5:05'],['フィロソフィー','5:02'],['境界線','5:26'],['エンディングテーマ','7:14'],['穴を掘っている','6:41'],['多数決','5:03'],['無題','7:15'],['夏を待っていました','5:53'],['ヒーロー','5:23'],['さよならごっこ / short Ver.','2:24'],['カシオピア係留所','6:42'],['たられば','6:04'],['1.0','6:03'],['アノミー','4:37'],['この街で生きている','6:20'],['つじつま合わせに生まれた僕等','7:56'],['それを言葉という','5:37'],['とどめを刺して','4:55'],['令和二年','4:52'],['リビングデッド（検閲解除済み）','5:28'],['虚無病','5:01'],['ロストボーイズ','5:47'],['少年少女','5:52'],['名前','4:12'],['クリスマス','6:25'],['スワイプ「Village」','6:11'],['空白の車窓から','5:40'],['下を向いて歩こう','5:22'],['アンチノミー','15:13'],['リビングデッド（検閲済み）','4:54'],['アオモリオルタナティブ','4:46'],['スワイプ / 360 Reality Audio Ver.','6:11'],['ごめんねオデッセイ','6:03'],['あんたへ','6:40'],['性善説','7:03'],['ジュブナイル','6:39'],['ラブソング','5:33'],['ナモナキヒト','5:46'],['古いSF映画','6:17'],['空っぽの空に潰される','5:39'],['悲しみさえ大人びて','4:31']];
+const $=id=>document.getElementById(id), sec=s=>{let [m,x]=s.split(':').map(Number);return m*60+x}, durations=songs.map(s=>sec(s[1]));
+const stateKey='stationPredictor_v2';let saved={};try{saved=JSON.parse(localStorage.getItem(stateKey)||'{}')}catch{}
+function save(){localStorage.setItem(stateKey,JSON.stringify({current:$('current').value,target:$('target').value,elapsed:$('elapsed').value,anchor:$('anchor').value,lead:$('lead').value,history,armed,alarmFired}))}
+function fill(sel){songs.forEach((s,i)=>{let o=document.createElement('option');o.value=i;o.textContent=`${String(i+1).padStart(2,'0')}. ${s[0]} (${s[1]})`;sel.append(o)})}fill($('current'));fill($('target'));
+let history=Array.isArray(saved.history)?saved.history:[],armed=!!saved.armed,alarmFired=!!saved.alarmFired;
+$('current').value=saved.current??0;$('target').value=saved.target??0;$('elapsed').value=saved.elapsed??0;$('anchor').value=saved.anchor||new Date().toTimeString().slice(0,8);$('lead').value=saved.lead??5;
+function now(){return Date.now()}function timeText(ms){return new Date(ms).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+function anchorMs(){let [h,m,s]=($('anchor').value||'00:00:00').split(':').map(Number);let d=new Date();d.setHours(h,m,s||0,0);if(d.getTime()>now()+60000)d.setDate(d.getDate()-1);return d.getTime()}
+function prediction(){let ci=Number($('current').value),ti=Number($('target').value),elapsed=Math.max(0,Number($('elapsed').value)||0)*60;let base=anchorMs()+elapsed*1000;let remain=Math.max(0,durations[ci]-elapsed);let total=remain;let idx=(ci+1)%songs.length;let loops=0;while(idx!==ti&&loops<songs.length){total+=durations[idx];idx=(idx+1)%songs.length;loops++}if(ti===ci)total+=durations[ci];return base+total*1000}
+function render(){let p=prediction(),lead=Math.max(0,Number($('lead').value)||0),a=p-lead*60000;$('targetTime').textContent=timeText(p);$('targetDate').textContent=new Date(p).toLocaleDateString('ja-JP',{month:'numeric',day:'numeric',weekday:'short'});$('alarmTime').textContent=timeText(a);$('alarmStatus').textContent=armed?`有効：${lead}分前にお知らせ`:'アラームは未設定';$('alarmStatus').className='status '+(armed?'alarmOn':'');$('arm').textContent=armed?'アラーム設定済み':'この曲のアラームを有効にする';$('arm').disabled=armed;$('disarm').disabled=!armed;drawHistory();save()}
+function drawHistory(){let el=$('history');el.innerHTML='';if(!history.length){el.innerHTML='<li class="muted">まだ記録はありません</li>';return}history.slice(-8).reverse().forEach(h=>{let li=document.createElement('li');li.textContent=`${h.time} — ${songs[h.track][0]}`;el.append(li)})}
+function setAnchor(){ $('anchor').value=new Date().toTimeString().slice(0,8);$('elapsed').value=0;history.push({time:timeText(now()),track:Number($('current').value)});armed=false;alarmFired=false;render() }
+$('setNow').onclick=setAnchor;
+$('nextTrack').onclick=()=>{$('current').value=(Number($('current').value)+1)%songs.length;setAnchor()};
+['current','target','elapsed','anchor','lead'].forEach(id=>$(id).addEventListener('change',()=>{if(id==='target'||id==='lead'){armed=false;alarmFired=false}render()}));
+$('arm').onclick=()=>{armed=true;alarmFired=false;try{const C=window.AudioContext||window.webkitAudioContext;if(C){let c=new C();c.resume()}}catch{}render()};$('disarm').onclick=()=>{armed=false;render()};
+$('clearHistory').onclick=()=>{if(confirm('記録をすべて消去する？')){history=[];render()}};
+function beep(){try{let C=window.AudioContext||window.webkitAudioContext;if(!C)return;let c=new C();[0,.35,.7].forEach((t)=>{let o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;o.type='sine';g.gain.setValueAtTime(.001,c.currentTime+t);g.gain.exponentialRampToValueAtTime(.22,c.currentTime+t+.02);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+t+.22);o.start(c.currentTime+t);o.stop(c.currentTime+t+.24)})}catch(e){}}
+function tick(){ $('clock').textContent=timeText(now());if(armed&&!alarmFired){let alarm=prediction()-Math.max(0,Number($('lead').value)||0)*60000;if(now()>=alarm){alarmFired=true;armed=false;beep();$('alarmStatus').textContent='アラームが鳴りました';$('alarmStatus').className='status warn';save();alert(`まもなく「${songs[Number($('target').value)][0]}」の予測開始時刻だよ！`)}}}
+render();tick();setInterval(tick,500);
+</script></body></html>
